@@ -139,7 +139,6 @@ export function ShareListing({ title }: { title: string }) {
   const [copied, setCopied] = useState(false);
   const [status, setStatus] = useState("");
   const [currentUrl, setCurrentUrl] = useState("");
-  useEffect(() => { setCurrentUrl(window.location.href); }, []);
   const encodedUrl = encodeURIComponent(currentUrl);
   const encodedText = encodeURIComponent(`${title} | خانه‌یار`);
   const shareLinks = [
@@ -170,7 +169,7 @@ export function ShareListing({ title }: { title: string }) {
     }
   }
   return <div className="hd-share-control">
-    <button type="button" onClick={() => { setOpen((value) => !value); setStatus(""); }} className="hd-icon-action hd-share" aria-label="اشتراک‌گذاری آگهی" title="اشتراک‌گذاری آگهی" aria-expanded={open} aria-haspopup="dialog">
+    <button type="button" onClick={() => { const nextOpen = !open; if (nextOpen) setCurrentUrl(window.location.href); setOpen(nextOpen); setStatus(""); }} className="hd-icon-action hd-share" aria-label="اشتراک‌گذاری آگهی" title="اشتراک‌گذاری آگهی" aria-expanded={open} aria-haspopup="dialog">
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"/></svg>
     </button>
     {open && <div className="hd-share-popover" role="dialog" aria-label="روش‌های اشتراک‌گذاری">

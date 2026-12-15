@@ -74,9 +74,9 @@ export default function PriceOfferForm({
   return (
     <form className="hd-offer-form hd-offer-form--compact" onSubmit={submit}>
       <label className="hd-offer-amount-label">
-        <span>مبلغ پیشنهادی ({currency})</span>
+        <span>{isRent ? "مبلغ پیشنهادی اجاره" : "مبلغ پیشنهادی خرید"} ({currency})</span>
         <input
-          aria-label={`مبلغ پیشنهادی به ${currency}`}
+          aria-label={`${isRent ? "مبلغ پیشنهادی اجاره" : "مبلغ پیشنهادی خرید"} به ${currency}`}
           required
           type="number"
           min="1"

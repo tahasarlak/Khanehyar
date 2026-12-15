@@ -13,6 +13,8 @@ import FavoriteButton from "../../_components/FavoriteButton";
 import MobileListingActions from "./MobileListingActions";
 import ListingContactBar from "./ListingContactBar";
 import ListingNearbyMetro from "./ListingNearbyMetro";
+import PrintListingButton from "./PrintListingButton";
+import ListingReportButton from "./ListingReportButton";
 import "./detail.css";
 
 export const instant = false;
@@ -231,13 +233,18 @@ export default async function ListingDetailPage({ params }: Props) {
   const propertyName = propertyNames[listing.propertyType] ?? "ملک";
   const generatedListingTitle = `${isRent ? "اجاره" : "فروش"} ${propertyName}${listing.rooms !== null && ["APARTMENT", "HOUSE", "VILLA"].includes(listing.propertyType) ? ` ${listing.rooms.toLocaleString("fa-IR")} خوابه` : ""}، ${formatNumber(listing.area.toString(), 2)} متر در ${listing.city}`;
   const currency = currencyNames[listing.currency] ?? listing.currency;
+  const displayTitle = listing.title?.trim() || generatedListingTitle;
   const priceValue = Number(listing.price.toString());
   const areaValue = Number(listing.area.toString());
   const price = formatNumber(listing.price.toString());
-  const displayPrice = isRent && listing.monthlyRent !== null ? formatNumber(listing.monthlyRent.toString()) : price;
+  const displayPrice = isRent ? (listing.monthlyRent !== null ? formatNumber(listing.monthlyRent.toString()) : "توافقی") : price;
+  const displayCurrency = isRent && listing.monthlyRent === null ? "" : currency;
   const area = formatNumber(listing.area.toString(), 2);
-  const pricePerMeter = !isRent && areaValue > 0 && Number.isFinite(priceValue)
-    ? formatNumber(priceValue / areaValue)
+  const comparablePriceValue = isRent
+    ? (listing.monthlyRent === null ? null : Number(listing.monthlyRent.toString()))
+    : priceValue;
+  const pricePerMeter = areaValue > 0 && comparablePriceValue !== null && Number.isFinite(comparablePriceValue)
+    ? formatNumber(comparablePriceValue / areaValue)
     : null;
   const publishedDate = formatDateTime(listing.publishedAt ?? listing.createdAt);
   const updatedDate = formatDateTime(listing.updatedAt);
@@ -298,11 +305,13 @@ export default async function ListingDetailPage({ params }: Props) {
     ? `https://www.openstreetmap.org/?mlat=${mapCoords.latitude}&mlon=${mapCoords.longitude}#map=${listing.showExactLocation ? 16 : 13}/${mapCoords.latitude}/${mapCoords.longitude}`
     : null;
 
+  const isResidential = ["APARTMENT", "HOUSE", "VILLA"].includes(listing.propertyType);
   const facts: { label: string; value: string; icon: string }[] = [
     { label: "نوع ملک", value: propertyName, icon: "⌂" },
     { label: "معامله", value: isRent ? "اجاره" : "فروش", icon: "↔" },
     { label: "متراژ", value: `${area} متر`, icon: "▦" },
-    { label: "اتاق", value: listing.rooms === null ? (listing.floor === null ? "ثبت نشده" : `طبقه ${listing.floor.toLocaleString("fa-IR")}`) : listing.rooms.toLocaleString("fa-IR"), icon: "▤" },
+    ...(isResidential && listing.rooms !== null ? [{ label: "اتاق", value: listing.rooms.toLocaleString("fa-IR"), icon: "▤" }] : []),
+    ...(["APARTMENT", "COMMERCIAL"].includes(listing.propertyType) && listing.floor !== null ? [{ label: "طبقه", value: `${listing.floor === 0 ? "همکف" : listing.floor.toLocaleString("fa-IR")}${listing.totalFloors !== null ? ` از ${listing.totalFloors.toLocaleString("fa-IR")}` : ""}`, icon: "▥" }] : []),
   ];
 
   const yesNo = (value: boolean | null | undefined) => value === null || value === undefined ? null : value ? "دارد" : "ندارد";
@@ -340,6 +349,21 @@ export default async function ListingDetailPage({ params }: Props) {
     const formatted = yesNo(value);
     if (formatted) detailFacts.push({ label, value: formatted });
   }
+  const residentialOnlyLabels = new Set([
+    "وسایل مبله", "نگهداری حیوان خانگی", "فقط خانواده", "اجازه سیگار", "مبله",
+    "آماده سکونت", "بالکن", "تراس", "باغچه", "سیستم گرمایش", "سیستم سرمایش",
+    "نورگیری", "منظره پنجره", "سبک معماری",
+  ]);
+  const landExcludedLabels = new Set([
+    "نوع ساختمان", "وضعیت ساخت", "نوع سازه", "نمای ساختمان", "تعداد آسانسور",
+    "تعداد واحدها", "نوع پارکینگ", "آسانسور", "انباری", "ارتفاع سقف",
+    "سرویس بهداشتی و حمام", "ظرفیت پارکینگ", "شارژ ماهانه",
+  ]);
+  const visibleDetailFacts = detailFacts.filter((fact) => {
+    if (!isResidential && residentialOnlyLabels.has(fact.label)) return false;
+    if (listing.propertyType === "LAND" && landExcludedLabels.has(fact.label)) return false;
+    return true;
+  });
   const mobileApartmentLabels = new Set([
     "سرویس بهداشتی و حمام", "ظرفیت پارکینگ", "ارتفاع سقف", "سبک معماری", "منظره پنجره",
     "وسایل مبله", "دسترس‌پذیری معلولان", "جهت ملک", "نورگیری", "سیستم گرمایش",
@@ -353,13 +377,13 @@ export default async function ListingDetailPage({ params }: Props) {
     "سال ساخت", "نوع ساختمان", "وضعیت ساخت", "نوع سازه", "نمای ساختمان",
     "تعداد آسانسور", "تعداد واحدها", "نوع پارکینگ", "شارژ ماهانه", "آسانسور", "انباری",
   ]);
-  const mobileApartmentFacts = detailFacts.filter((fact) => mobileApartmentLabels.has(fact.label));
-  const mobileLegalFacts = detailFacts.filter((fact) => mobileLegalLabels.has(fact.label));
-  const mobileBuildingFacts = detailFacts.filter((fact) => mobileBuildingLabels.has(fact.label));
+  const mobileApartmentFacts = visibleDetailFacts.filter((fact) => mobileApartmentLabels.has(fact.label));
+  const mobileLegalFacts = visibleDetailFacts.filter((fact) => mobileLegalLabels.has(fact.label));
+  const mobileBuildingFacts = visibleDetailFacts.filter((fact) => mobileBuildingLabels.has(fact.label));
   const mobileAssignedLabels = new Set([
     ...mobileApartmentLabels, ...mobileLegalLabels, ...mobileBuildingLabels,
   ]);
-  const mobileOtherFacts = detailFacts.filter((fact) => !mobileAssignedLabels.has(fact.label));
+  const mobileOtherFacts = visibleDetailFacts.filter((fact) => !mobileAssignedLabels.has(fact.label));
 
   const amenityLabels: Record<string, string> = {
     WIFI: "اینترنت", POOL: "استخر", GYM: "سالن ورزشی", SECURITY: "نگهبانی", CCTV: "دوربین مداربسته",
@@ -373,10 +397,10 @@ export default async function ListingDetailPage({ params }: Props) {
       deletedAt: null,
       id: { not: listing.id },
       city: listing.city,
-      OR: [
-        { propertyType: listing.propertyType },
-        { listingType: listing.listingType },
-      ],
+      propertyType: listing.propertyType,
+      listingType: listing.listingType,
+      currency: listing.currency,
+      area: { gte: areaValue * 0.6, lte: areaValue * 1.4 },
     },
     orderBy: { createdAt: "desc" },
     take: 4,
@@ -416,7 +440,7 @@ export default async function ListingDetailPage({ params }: Props) {
         floorSize: { "@type": "QuantitativeValue", value: areaValue, unitCode: "MTK" },
         numberOfRooms: listing.rooms ?? undefined
       }).replace(/<\//g, "<\\/") }} />
-      <MobileListingActions listingId={listing.id} title={listing.title} price={displayPrice} currency={currency} area={`${area} متر`} rooms={listing.rooms === null ? "" : listing.rooms.toLocaleString("fa-IR")} propertyName={propertyName} floorLabel={listing.floor !== null ? `طبقه ${listing.floor.toLocaleString("fa-IR")}${listing.totalFloors !== null ? ` از ${listing.totalFloors.toLocaleString("fa-IR")}` : ""}` : ""} image={pictures[0] ?? ""} />
+      <MobileListingActions listingId={listing.id} title={listing.title} price={displayPrice} currency={displayCurrency} area={`${area} متر`} rooms={listing.rooms === null ? "" : listing.rooms.toLocaleString("fa-IR")} propertyName={propertyName} floorLabel={listing.floor !== null ? `طبقه ${listing.floor.toLocaleString("fa-IR")}${listing.totalFloors !== null ? ` از ${listing.totalFloors.toLocaleString("fa-IR")}` : ""}` : ""} image={pictures[0] ?? ""} />
       <main className="hd-container">
         <nav className="hd-breadcrumb" aria-label="مسیر دسته‌بندی آگهی">
           <Link href={`/search?city=${encodeURIComponent(listing.city)}`}>{listing.city}</Link>
@@ -441,7 +465,7 @@ export default async function ListingDetailPage({ params }: Props) {
           <div className="hd-heading-copy">
             <div className="hd-tags"><span>{isRent ? "برای اجاره" : "برای فروش"}</span><span>{propertyName}</span></div>
             <div className="hd-market-badges">{isBelowAverage && <span className="hd-market-badge is-good-price">قیمت مناسب · حدود {Math.max(0, averageDifferencePercent ?? 0).toLocaleString("fa-IR")}٪ پایین‌تر از میانگین</span>}{isRent && (listing.commission?.isZero() ?? false) && <span className="hd-market-badge">بدون کمیسیون</span>}{listing.urgentSale && !isRent && <span className="hd-market-badge is-urgent">فروش فوری</span>}{isRent && listing.rentalPeriod && <span className="hd-market-badge">{({LONG_TERM:"اجاره بلندمدت",DAILY:"اجاره روزانه",WEEKLY:"اجاره هفتگی",HOURLY:"اجاره ساعتی"} as const)[listing.rentalPeriod]}</span>}{listing.furnished === true && <span className="hd-market-badge">مبله</span>}{isRent && listing.petsAllowed === true && <span className="hd-market-badge">مجاز با حیوان خانگی</span>}{listing.priceNegotiable && <span className="hd-market-badge">قیمت قابل مذاکره</span>}</div>
-            <h1>{generatedListingTitle}</h1>
+            <h1>{displayTitle}</h1>
             <p className="hd-address-line"><span aria-hidden="true">⌖</span>{listing.city}{listing.showExactLocation && listing.address ? `، ${listing.address}` : ""}{listing.address && !listing.showExactLocation ? " · نشانی دقیق پس از هماهنگی" : ""}<a className="hd-inline-map-link" href="#hd-location">دیدن روی نقشه</a></p>
             <ListingNearbyMetro
               latitude={listing.showOnMap && listing.latitude !== null && listing.longitude !== null ? (mapCoords?.latitude ?? null) : null}
@@ -450,10 +474,10 @@ export default async function ListingDetailPage({ params }: Props) {
             />
             <div className="hd-heading-meta"><span className="hd-meta-item">کد آگهی: {listing.id.slice(-8).toLocaleUpperCase()}</span><span className="hd-meta-item">منتشرشده در {publishedDate}</span></div>
           </div>
-          <div className="hd-favorite-actions" aria-label="اقدام‌های آگهی"><ShareListing title={listing.title} /><FavoriteButton listingId={listing.id} /></div>
+          <div className="hd-favorite-actions" aria-label="اقدام‌های آگهی"><ShareListing title={displayTitle} /><FavoriteButton listingId={listing.id} /><PrintListingButton /><ListingReportButton listingId={listing.id} /></div>
         </div>
 
-            <PropertyGallery title={generatedListingTitle} images={pictures} />
+            <PropertyGallery title={displayTitle} images={pictures} />
           <section className="hd-mobile-title-block" aria-label="عنوان آگهی">
             <div className="hd-mobile-badges">
               <span>{isRent ? "اجاره" : "فروش"}</span><span>{propertyName}</span>
@@ -461,16 +485,16 @@ export default async function ListingDetailPage({ params }: Props) {
               {isBelowAverage && <span className="is-value">حدود {Math.max(0, averageDifferencePercent ?? 0).toLocaleString("fa-IR")}٪ زیر میانگین</span>}
               {isRent && listing.rentalPeriod && <span>{({LONG_TERM:"بلندمدت",DAILY:"روزانه",WEEKLY:"هفتگی",HOURLY:"ساعتی"} as const)[listing.rentalPeriod]}</span>}
             </div>
-            <h1>{generatedListingTitle}</h1>
+            <h1>{displayTitle}</h1>
             <p><span aria-hidden="true">⌖</span>{listing.city}{listing.showExactLocation && listing.address ? `، ${listing.address}` : ""}</p>
             <small>کد آگهی: {listing.id.slice(-8).toLocaleUpperCase()} · انتشار {publishedDate}</small>
           </section>
           {floorPlanImage && <a className="hd-floorplan-shortcut" href={floorPlanImage} target="_blank" rel="noreferrer">⌗ مشاهدهٔ پلان یا نقشهٔ واحد</a>}
         <div className="hd-mobile-stats" aria-label="مشخصات اصلی ملک">
-          <div><strong>{listing.rooms === null ? "—" : listing.rooms.toLocaleString("fa-IR")}</strong><small>تعداد اتاق</small></div>
+          {isResidential && <div><strong>{listing.rooms === null ? "—" : listing.rooms.toLocaleString("fa-IR")}</strong><small>تعداد اتاق</small></div>}
           <div><strong>{area} متر</strong><small>مساحت کل</small></div>
           <div><strong>{propertyName}</strong><small>نوع ملک</small></div>
-          <div><strong>{listing.floor === null ? "—" : `${listing.floor.toLocaleString("fa-IR")}${listing.totalFloors !== null ? `/${listing.totalFloors.toLocaleString("fa-IR")}` : ""}`}</strong><small>طبقه</small></div>
+          {["APARTMENT", "COMMERCIAL"].includes(listing.propertyType) && listing.floor !== null && <div><strong>{listing.floor === 0 ? "همکف" : `${listing.floor.toLocaleString("fa-IR")}${listing.totalFloors !== null ? `/${listing.totalFloors.toLocaleString("fa-IR")}` : ""}`}</strong><small>طبقه</small></div>}
         </div>
 
         <div className="hd-layout">
@@ -484,9 +508,9 @@ export default async function ListingDetailPage({ params }: Props) {
               <ListingNearbyMetro latitude={listing.showOnMap && listing.latitude !== null && listing.longitude !== null ? (mapCoords?.latitude ?? null) : null} longitude={listing.showOnMap && listing.latitude !== null && listing.longitude !== null ? (mapCoords?.longitude ?? null) : null} />
             </section>
 
-            {(detailFacts.length > 0 || listing.amenities.length > 0) && <section className="hd-panel hd-details-panel">
+            {(visibleDetailFacts.length > 0 || listing.amenities.length > 0) && <section className="hd-panel hd-details-panel">
               <div className="hd-section-heading"><span className="hd-section-icon" aria-hidden="true">✦</span><div><h2>امکانات و مشخصات تکمیلی</h2><p>جزئیات فنی و امکاناتی که برای این ملک ثبت شده‌اند</p></div></div>
-              {detailFacts.length > 0 && <dl className="hd-detail-grid">{detailFacts.map((fact) => <div className="hd-detail-item" key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}</dl>}
+              {visibleDetailFacts.length > 0 && <dl className="hd-detail-grid">{visibleDetailFacts.map((fact) => <div className="hd-detail-item" key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}</dl>}
               {listing.amenities.length > 0 && <div className="hd-amenities"><h3>امکانات رفاهی</h3><ul>{listing.amenities.map((amenity) => <li key={amenity}><span aria-hidden="true">✓</span>{amenityLabels[amenity] ?? amenity.replace(/[_-]/g, " ")}</li>)}</ul></div>}
             </section>}
 
@@ -559,7 +583,7 @@ export default async function ListingDetailPage({ params }: Props) {
       <div className="hd-price-summary-price">
         <span className="hd-price-label">{isRent ? "مبلغ اجاره" : "قیمت ملک"}</span>
         <div className="hd-price-value-line">
-          <strong className="hd-price">{displayPrice}<small>{currency}</small></strong>
+          <strong className="hd-price">{displayPrice}{displayCurrency && <small>{displayCurrency}</small>}</strong>
           <details className="hd-price-info">
             <summary aria-label="توضیحات قیمت">
               <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
@@ -572,7 +596,7 @@ export default async function ListingDetailPage({ params }: Props) {
           </details>
         </div>
         {isRent && listing.monthlyRent !== null && <span className="hd-price-summary-sub">اجاره ماهانه</span>}
-        {pricePerMeter && <span className="hd-price-summary-sub">{pricePerMeter} {currency} به‌ازای هر متر</span>}
+        {pricePerMeter && <span className="hd-price-summary-sub">{pricePerMeter} {currency} به‌ازای هر متر{isRent ? " در ماه" : ""}</span>}
       </div>
       <PriceOfferForm listingId={listing.id} currency={listing.currency} currentPrice={effectivePrice} isRent={isRent} />
     </div>
@@ -616,3 +640,4 @@ export default async function ListingDetailPage({ params }: Props) {
     </div>
   );
 }
+

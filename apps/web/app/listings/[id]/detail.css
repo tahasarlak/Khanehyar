@@ -3755,3 +3755,21 @@
     display: none;
   }
 }
+
+/* KHANEHYAR LISTING DETAIL UPGRADE - desktop report action */
+.hd-report-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:7px 10px;border:1px solid var(--hd-border,#e5eaf0);border-radius:10px;background:#fff;color:#536579;font:inherit;font-size:12px;font-weight:800;cursor:pointer}
+.hd-report-button:hover{background:#fff7f6;color:#b42318;border-color:#f2c7c2}
+.hd-report-backdrop{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;padding:18px;background:rgba(15,29,44,.48);backdrop-filter:blur(4px)}
+.hd-report-dialog{width:min(100%,460px);padding:22px;border:1px solid #e6ebef;border-radius:18px;background:#fff;color:#203548;box-shadow:0 24px 80px rgba(0,0,0,.2)}
+.hd-report-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.hd-report-heading h2{margin:0;font-size:18px}
+.hd-report-heading>button{width:34px;height:34px;border:0;border-radius:9px;background:#f2f5f7;color:#334155;font-size:22px;cursor:pointer}
+.hd-report-field{display:grid;gap:7px;margin:14px 0;font-size:13px;font-weight:800}
+.hd-report-field select,.hd-report-field textarea{width:100%;min-height:44px;padding:10px 12px;border:1px solid #dce3e9;border-radius:10px;background:#fff;color:#203548;font:inherit;font-weight:500}
+.hd-report-field textarea{resize:vertical;min-height:100px}
+.hd-report-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:18px}
+.hd-report-actions button,.hd-report-success button{min-height:42px;padding:9px 16px;border:0;border-radius:10px;font:inherit;font-weight:800;cursor:pointer}
+.hd-report-cancel{background:#eef2f5;color:#475569}.hd-report-submit,.hd-report-success button{background:#147d69;color:#fff}.hd-report-submit:disabled{opacity:.6;cursor:wait}
+.hd-report-error{color:#b42318;font-size:12px}.hd-report-hint{margin:12px 0 0;color:#738293;font-size:11px;line-height:1.8}
+.hd-report-success{padding:10px 0}.hd-report-success strong{color:#147d69}.hd-report-success p{color:#64748b;font-size:13px}
+@media(max-width:640px){.hd-favorite-actions .hd-report-button,.hd-favorite-actions .hd-print-button{display:none}}

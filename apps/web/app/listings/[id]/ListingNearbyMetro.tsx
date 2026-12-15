@@ -47,11 +47,17 @@ export default function ListingNearbyMetro({ latitude, longitude, compact = fals
   const [radius, setRadius] = useState(3000);
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [state, setState] = useState<"loading" | "ready" | "empty" | "error">("loading");
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const requestKey =
+    latitude === null || longitude === null
+      ? null
+      : `${latitude}|${longitude}|${radius}|${compact ? "compact" : "full"}`;
 
   useEffect(() => {
-    if (latitude === null || longitude === null) { setState("empty"); return; }
+    if (requestKey === null || latitude === null || longitude === null) return;
+
     const controller = new AbortController();
-    setState("loading");
+
     fetch(`/api/map/nearby?lat=${encodeURIComponent(latitude)}&lon=${encodeURIComponent(longitude)}&radius=${radius}`, { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error("nearby unavailable");
@@ -63,10 +69,19 @@ export default function ListingNearbyMetro({ latitude, longitude, compact = fals
         setPlaces(items);
         const relevantItems = compact ? items.filter((place) => place.category === "metro" || place.category === "transit") : items;
         setState(relevantItems.length ? "ready" : "empty");
+        setLoadedKey(requestKey);
       })
-      .catch(() => { if (!controller.signal.aborted) setState("error"); });
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setState("error");
+        setLoadedKey(requestKey);
+      });
+
     return () => controller.abort();
-  }, [latitude, longitude, radius, compact]);
+  }, [latitude, longitude, radius, compact, requestKey]);
+
+  const displayState =
+    requestKey === null ? "empty" : loadedKey !== requestKey ? "loading" : state;
 
   const visible = useMemo(() => {
     const filtered = compact
